@@ -1,5 +1,10 @@
 # Changelog
 
+## [4.2.5.dev0]
+
+- **Compaction.** `compact-store --apply` no longer stops with `tool posting selection changed on the staging copy`
+  when a source it rebuilds has a posting whose term is gone from the dictionary. The rebuilt copy drops that posting.
+
 ## [4.2.4] - 2026-12-16
 
 Existing stores on schema `1138` require no migration.

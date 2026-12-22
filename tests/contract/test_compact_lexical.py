@@ -238,3 +238,22 @@ def test_compaction_uses_the_runtime_excerpt_boundary(app, tmp_path, raw):
     assert receipt["tool_lexical"]["sources_rebuilt"] == 1
     with closing(sqlite3.connect(target)) as db:
         assert lexical_index.terms_of(db, source_id) == indexed_terms(source.event)
+
+
+def test_compaction_clears_postings_that_name_no_term_from_rebuilt_sources(app, tmp_path):
+    core, ctx = app
+    source = capture(core, ctx, LONG_OUTPUT, origin="tool_observation")
+    path = core.storage.path
+    with closing(sqlite3.connect(path)) as db, db:
+        source_id = lexical_index.source_id(db, source.ref, source.revision)
+        lexical_index.index_terms(db, source_id, lexical_terms(LONG_OUTPUT))
+        db.execute("INSERT INTO lexical_postings(term_id,source_id) VALUES (1000000,?)", (source_id,))
+    target = tmp_path / "compacted.sqlite3"
+    preview = compact_store(path)
+    receipt = compact_store(path, output=target)
+    assert preview["tool_lexical"]["sources_rebuilt"] == 1
+    assert receipt["tool_lexical"] == preview["tool_lexical"]
+    with closing(sqlite3.connect(target)) as db:
+        assert lexical_index.terms_of(db, source_id) == indexed_terms(source.event)
+        unnamed = "SELECT count(*) FROM lexical_postings WHERE term_id NOT IN (SELECT term_id FROM lexical_terms)"
+        assert db.execute(unnamed).fetchone() == (0,)

@@ -119,7 +119,10 @@ def _refresh_postings(conn: sqlite3.Connection, *, apply: bool) -> tuple[dict[st
             stats["postings_added"] += len(added)
             if apply:
                 lexical_index.index_terms(conn, source, sorted(added))
-                if lexical_index.unindex_beyond(conn, source, keep) != len(removed):
+                # The delete also takes postings whose term row is gone, which the plan's read cannot see, so
+                # compare what remains instead of how many rows went.
+                lexical_index.unindex_beyond(conn, source, keep)
+                if lexical_index.terms_of(conn, source) != keep:
                     raise BackupError("tool posting selection changed on the staging copy")
             else:
                 term_delta.subtract(removed)
